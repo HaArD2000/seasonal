@@ -50,8 +50,8 @@
         windEnabled: true, // Occasional gusts that blow the snow sideways
         northernLightsEnabled: true, // Occasional faint northern lights during snow season
         frostEnabled: true, // Frost creeps in from the corners when the snow pile is high
-        snowmanEnabled: true, // A snowman builds himself while snow is on the ground. Scrolling melts him away.
-        snowmanStartMinutes: 3, // Minutes of snow on the ground before the first snowball appears (carries over between pages)
+        snowmanEnabled: true, // A snowman builds himself while snow is on the ground. Scrolling or leaving the page melts him away.
+        snowmanStartMinutes: 3, // Minutes of snow on the ground before the first snowball appears
         snowmanStageSeconds: 20, // Once started, seconds between each new part of the snowman
         decorReturnMs: 1500, // After scrolling stops, wait this long before the decorations fade back in
 
@@ -1370,19 +1370,8 @@
         frostEls.forEach(el => { el.style.opacity = target.toFixed(2); });
     }
 
-    const SNOWMAN_KEY = 'winterSceneSnowman';
-    const snowman = { p: 0, stage: 0, el: null, season: null, lastSave: 0, side: 'right', dodged: 0 };
+    const snowman = { p: 0, stage: 0, el: null, season: null, side: 'right', dodged: 0 };
     const seasonId = d => (d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1);
-    function loadSnowman() {
-        snowman.season = seasonId(nowDate());
-        try {
-            const o = JSON.parse(localStorage.getItem(SNOWMAN_KEY) || 'null');
-            if (o && o.season === snowman.season) snowman.p = +o.p || 0;
-        } catch (e) { /* storage blocked */ }
-    }
-    function saveSnowman() {
-        try { localStorage.setItem(SNOWMAN_KEY, JSON.stringify({ p: Math.round(snowman.p), season: snowman.season })); } catch (e) { /* storage blocked */ }
-    }
     function layoutSnowman() {
         if (!snowman.el) return;
         const g = gutterWidth(), h = clamp(g * 0.55, 90, 150), w = h * 100 / 132;
@@ -1409,7 +1398,6 @@
                 fadeDecorIn();
             }
         }
-        if (Date.now() - snowman.lastSave > 10000) { snowman.lastSave = Date.now(); saveSnowman(); }
     }
 
     const banner = document.createElement('div');
@@ -1456,7 +1444,7 @@
     }
     function hideDecorWhileScrolling() {
         if (decor.visible) { decor.visible = false; applyDecorOpacity(); }
-        if (snowman.el || snowman.p) { snowman.p = 0; meltSnowman(); saveSnowman(); }
+        if (snowman.el || snowman.p) { snowman.p = 0; meltSnowman(); }
         clearTimeout(decor.timer);
         decor.timer = setTimeout(() => { decor.visible = true; applyDecorOpacity(); }, CONFIG.decorReturnMs);
     }
@@ -1715,7 +1703,6 @@
             if (document.hidden) {
                 clearTimeout(shovel.timer); shovel.timer = null;
                 clearTimeout(santa.timer); santa.timer = null;
-                saveSnowman();
             } else {
                 lastTime = performance.now();
                 holidayCheck();
@@ -1723,9 +1710,8 @@
                 if (!santa.flight && !santa.timer) scheduleSanta();
             }
         });
-        window.addEventListener('pagehide', saveSnowman);
 
-        loadSnowman();
+        snowman.season = seasonId(nowDate());
         holidayCheck();
         setInterval(holidayCheck, 20000);
         setInterval(() => { updateSnowman(); updateFrost(); updateNewYear(); }, 1000);
